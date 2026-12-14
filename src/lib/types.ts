@@ -28,7 +28,7 @@ export type MarketType = 'spot' | 'futures';
 
 /** Подписи рынка для UI: краткая, для легенды графика, для статус-бара. */
 export const MARKET_LABELS: Record<MarketType, { short: string; legend: string; status: string }> = {
-  spot: { short: 'Спот', legend: 'Binance · Спот', status: 'Binance' },
+  spot: { short: 'Спот', legend: 'Binance · Спот', status: 'Binance · Спот' },
   futures: {
     short: 'Фьючерсы',
     legend: 'Binance · USDⓈ-M Perpetual',

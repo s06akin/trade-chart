@@ -68,7 +68,7 @@ export function IndicatorLegend({
                   aria-label={`${inst.visible ? 'Скрыть' : 'Показать'} ${def.name}`}
                   title={inst.visible ? 'Скрыть' : 'Показать'}
                 >
-                  {inst.visible ? <Eye size={13} /> : <EyeOff size={13} />}
+                  {inst.visible ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
                 <button
                   type="button"
@@ -77,7 +77,7 @@ export function IndicatorLegend({
                   aria-label={`Настройки ${def.name}`}
                   title="Настройки"
                 >
-                  <Settings2 size={13} />
+                  <Settings2 size={15} />
                 </button>
                 <button
                   type="button"
@@ -86,7 +86,7 @@ export function IndicatorLegend({
                   aria-label={`Удалить ${def.name}`}
                   title="Удалить"
                 >
-                  <X size={13} />
+                  <X size={15} />
                 </button>
               </span>
             </div>

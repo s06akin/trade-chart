@@ -88,14 +88,14 @@
 
 ## Быстрый старт
 
-Проект: `C:\Users\User\Documents\Code\TradeChart` (репозиторий `s06akin/TradeChart`).
+Проект: `C:\Users\User\Documents\Code\trade-chart` (репозиторий `s06akin/trade-chart`).
 
 Требования: Node.js 18+ (лучше актуальная LTS 20+), интернет — доступ к Binance (`data-api.binance.vision`, `fapi.binance.com`, `data-stream.binance.vision`, `fstream.binance.com`) и к `cdn.jsdelivr.net` (Pyodide для Python-скриптов).
 
 Windows PowerShell:
 
 ```powershell
-cd TradeChart
+cd trade-chart
 npm.cmd install
 npm.cmd run dev
 ```
@@ -130,7 +130,7 @@ npm.cmd run preview   # превью собранного dist/ на http://loca
 ## Структура проекта
 
 ```
-TradeChart/
+trade-chart/
 ├── index.html              — точка входа
 ├── vite.config.ts          — dev/preview сервер и прокси /binance-api, /binance-fapi
 ├── package.json

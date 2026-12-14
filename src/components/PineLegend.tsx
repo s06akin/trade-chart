@@ -80,7 +80,7 @@ export function PineLegend({ scripts, values, onOpenEditor, onOpenStats, onToggl
                     aria-label={`Статистика ${s.name}`}
                     title="Статистика бэктеста"
                   >
-                    <BarChart3 size={13} />
+                    <BarChart3 size={15} />
                   </button>
                 )}
                 <button
@@ -99,7 +99,7 @@ export function PineLegend({ scripts, values, onOpenEditor, onOpenStats, onToggl
                   aria-label={`${s.visible ? 'Скрыть' : 'Показать'} ${s.name}`}
                   title={s.visible ? 'Скрыть' : 'Показать'}
                 >
-                  {s.visible ? <Eye size={13} /> : <EyeOff size={13} />}
+                  {s.visible ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
                 <button
                   type="button"
@@ -108,7 +108,7 @@ export function PineLegend({ scripts, values, onOpenEditor, onOpenStats, onToggl
                   aria-label={`Убрать ${s.name} с графика`}
                   title="Убрать с графика"
                 >
-                  <X size={13} />
+                  <X size={15} />
                 </button>
               </span>
             </div>

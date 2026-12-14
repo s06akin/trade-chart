@@ -215,6 +215,14 @@ button:disabled {
   color: var(--text);
 }
 
+/* Кнопки верхней панели: иконка + текст с фиксированным зазором. */
+.topbar .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .topbar-future:disabled {
   opacity: 0.55;
 }
@@ -561,7 +569,7 @@ button:disabled {
 
 .ind-actions {
   display: flex;
-  gap: 2px;
+  gap: 3px;
   opacity: 0;
   transition: opacity 0.1s ease;
 }
@@ -574,10 +582,15 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
   color: var(--muted);
+}
+
+/* SVG-иконка внутри кнопки действий: не сжимать флексом (иначе <15px). */
+.ind-action svg {
+  flex-shrink: 0;
 }
 
 .ind-action:hover {
@@ -1408,7 +1421,7 @@ button:disabled {
 }
 
 .pine-edit-mark {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: -0.5px;
 }
