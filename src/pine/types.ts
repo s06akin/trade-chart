@@ -164,6 +164,8 @@ export interface PineExecResult {
   shapes: Array<{ def: PineShapeDef; markers: PineShapeMarker[] }>;
   /** События стратегии (strategy.entry/close/close_all/exit) в порядке баров. */
   events: StrategyEvent[];
+  /** Готовый отчёт пользовательского Python-симулятора. */
+  report?: StrategyReport;
   /** Строки легенды: значения на последнем баре. */
   legend: PineLegendRow[];
 }
@@ -249,10 +251,13 @@ export interface StrategyMetrics {
   openAtEnd: boolean;
 }
 
-export interface StrategyBacktest {
-  settings: StrategySettings;
+export interface StrategyReport {
   trades: PineTrade[];
   /** Mark-to-market по закрытию каждого бара. */
   equity: Array<{ time: number; value: number }>;
   metrics: StrategyMetrics;
+}
+
+export interface StrategyBacktest extends StrategyReport {
+  settings: StrategySettings;
 }

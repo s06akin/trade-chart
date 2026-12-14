@@ -45,6 +45,7 @@ _STATE = {
     'shapes': [],
     'hlines': [],
     'events': [],
+    'report': None,
     'next_id': 0,
     'n': 0,
 }
@@ -60,6 +61,7 @@ def _reset_results():
     _STATE['shapes'] = []
     _STATE['hlines'] = []
     _STATE['events'] = []
+    _STATE['report'] = None
     _STATE['next_id'] = 0
 
 
@@ -310,6 +312,15 @@ class _StrategyApi:
             'pyramiding': 0,
         }
         _register_header('strategy', title, overlay, settings)
+
+    def report(self, report):
+        """Передать готовые trades, equity и metrics симулятора."""
+        _require_header('strategy.report')
+        if _STATE['kind'] != 'strategy':
+            raise ValueError('strategy.report(): сначала вызовите strategy(...)')
+        if not isinstance(report, dict):
+            raise TypeError('strategy.report(): отчёт должен быть словарём')
+        _STATE['report'] = report
 
     def entry(self, entry_id, direction, qty=None, when=None):
         """strategy.entry(id, direction, qty=None, when=...) — сигнал входа."""
@@ -836,7 +847,10 @@ def __tc_finish():
         'hlines': _STATE['hlines'],
         'events': _STATE['events'],
     }
-    return json.dumps(_sanitize(result), allow_nan=False)
+    result = _sanitize(result)
+    if _STATE['report'] is not None:
+        result['report'] = _STATE['report']
+    return json.dumps(result, allow_nan=False)
 
 
 def __tc_check_syntax(src):

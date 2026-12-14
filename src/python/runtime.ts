@@ -11,9 +11,12 @@ import type {
   PineExecResult,
   PineLegendRow,
   PinePlotStyle,
+  PineTrade,
   StrategyCommissionType,
   StrategyDirection,
+  StrategyMetrics,
   StrategyQtyType,
+  StrategyReport,
 } from '../pine/types';
 
 // ------------------------------------------------------------ Pyodide API
@@ -282,6 +285,7 @@ interface PythonFinishResult {
   shapes: PyShapeResult[];
   hlines: PyHLineResult[];
   events: PyEventResult[];
+  report?: unknown;
 }
 
 export interface PythonRunOk {
@@ -314,6 +318,75 @@ function directionOf(d: string | null): StrategyDirection | null {
 }
 
 const EVENT_KINDS = ['entry', 'close', 'close_all', 'exit'];
+
+const TRADE_NUMBER_FIELDS = [
+  'entryTime', 'entryPrice', 'exitTime', 'exitPrice', 'qty', 'pnl',
+  'pnlPct', 'commission', 'barsHeld',
+] satisfies (keyof PineTrade)[];
+
+const METRIC_NUMBER_FIELDS = [
+  'netProfit', 'netProfitPct', 'grossProfit', 'grossLoss', 'winRate',
+  'totalTrades', 'winningTrades', 'losingTrades', 'longTrades', 'shortTrades',
+  'avgWin', 'avgLoss', 'largestWin', 'largestLoss', 'maxDrawdown',
+  'maxDrawdownPct', 'commissionTotal', 'initialCapital', 'finalEquity',
+  'firstBarTime', 'lastBarTime',
+] satisfies (keyof StrategyMetrics)[];
+
+const EXIT_REASONS: PineTrade['reason'][] = ['signal', 'stop', 'limit', 'close_all', 'reverse', 'end'];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function readReport(value: unknown, candles: Candle[]): StrategyReport {
+  const invalid = (field: string): never => {
+    throw new Error(`strategy.report(): некорректное поле ${field}`);
+  };
+  if (!isRecord(value)) return invalid('report');
+  const barTimes = new Set(candles.map((candle) => candle.time));
+  const isBarTime = (time: unknown): time is number =>
+    typeof time === 'number' && Number.isSafeInteger(time) && barTimes.has(time);
+
+  if (!Array.isArray(value.trades)) return invalid('trades');
+  const trades = value.trades.map((trade: unknown, index: number): PineTrade => {
+    if (
+      !isRecord(trade) ||
+      !TRADE_NUMBER_FIELDS.every((field) => isFiniteNumber(trade[field])) ||
+      (trade.side !== 'long' && trade.side !== 'short') ||
+      !EXIT_REASONS.some((reason) => reason === trade.reason) ||
+      !isBarTime(trade.entryTime) || !isBarTime(trade.exitTime) ||
+      trade.entryTime > trade.exitTime
+    ) return invalid(`trades[${index}]`);
+    return trade as unknown as PineTrade;
+  });
+
+  if (!Array.isArray(value.equity)) return invalid('equity');
+  let previousTime = -Infinity;
+  const equity = value.equity.map((point: unknown, index: number) => {
+    if (
+      !isRecord(point) || !isBarTime(point.time) ||
+      point.time <= previousTime || !isFiniteNumber(point.value)
+    ) return invalid(`equity[${index}]`);
+    previousTime = point.time;
+    return { time: point.time, value: point.value };
+  });
+
+  const metrics = value.metrics;
+  if (
+    !isRecord(metrics) ||
+    !METRIC_NUMBER_FIELDS.every((field) => isFiniteNumber(metrics[field])) ||
+    (metrics.profitFactor !== null && !isFiniteNumber(metrics.profitFactor)) ||
+    typeof metrics.openAtEnd !== 'boolean' ||
+    !isBarTime(metrics.firstBarTime) || !isBarTime(metrics.lastBarTime) ||
+    metrics.firstBarTime > metrics.lastBarTime
+  ) return invalid('metrics');
+
+  return { trades, equity, metrics: metrics as unknown as StrategyMetrics };
+}
 
 function toCompiled(r: PythonFinishResult): PineCompiled {
   const kind = r.kind === 'strategy' ? 'strategy' : 'indicator';
@@ -443,7 +516,10 @@ function toExec(r: PythonFinishResult, candles: Candle[]): PineExecResult {
     });
   }
 
-  return { ok: true, plots, shapes, events, legend };
+  const report = r.kind === 'strategy' && r.report !== undefined
+    ? readReport(r.report, candles)
+    : undefined;
+  return { ok: true, plots, shapes, events, legend, report };
 }
 
 // ------------------------------------------------------------ исполнение
