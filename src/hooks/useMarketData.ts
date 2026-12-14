@@ -1,9 +1,14 @@
 // Рыночные данные: история (~3000 свечей с пагинацией), догрузка при прокрутке
 // влево, realtime по WebSocket, 24h-тикер, защита от гонок.
 //
+// Кэш ТФ (lib/candleCache, только память): если свечи этой пары/ТФ уже загружались,
+// они показываются мгновенно без фазы loading; свежий кэш (45 с) вообще не ходит
+// в сеть за историей, просроченный — показывается сразу и обновляется в фоне.
+// Свечи сохраняются в кэш в cleanup при уходе с ТФ.
+//
 // Фьючерсы (USDⓈ-M): в некоторых сетях fstream.binance.com открывает WebSocket,
 // но не доставляет данные потока kline (REST fapi при этом работает). Поэтому для
-// market === 'futures' после загрузки истории запускается REST-fallback: опрос
+// market === 'futures' после старта эффекта запускается REST-fallback: опрос
 // последних свечей раз в FUTURES_FALLBACK_POLL_MS с применением хвоста тем же
 // кодом, что и WS-тик (дедуп по времени бара, замена/добавление). Если WS работает,
 // обновления приходят из обоих источников — объединение идемпотентно.
@@ -23,6 +28,7 @@ import {
   normalizeCandles,
 } from '../lib/binance';
 import type { Candle, ConnStatus, MarketType, Ticker24h } from '../lib/types';
+import { CANDLE_CACHE_FRESH_MS, getCachedCandles, setCachedCandles } from '../lib/candleCache';
 
 const HISTORY_TARGET = 3000; // стартовая история
 const PAGE_SIZE = 1000; // размер страницы REST
@@ -87,6 +93,8 @@ export function useMarketData(symbol: string, interval: string, market: MarketTy
   const intervalRef = useRef(interval);
   const marketRef = useRef(market);
   const tickListenersRef = useRef<Set<TickListener>>(new Set());
+  /** Последняя пара market|symbol, для которой инициализировался тикер. */
+  const prevPairRef = useRef('');
 
   symbolRef.current = symbol;
   intervalRef.current = interval;
@@ -195,112 +203,184 @@ export function useMarketData(symbol: string, interval: string, market: MarketTy
     socketRef.current = null;
     disconnectedRef.current = false;
 
-    candlesRef.current = [];
+    // Константы эффекта: колбэки/cleanup внутри видят ровно те props, с которыми
+    // эффект стартовал (refs к моменту cleanup уже указывают на новые props).
+    const effectSymbol = symbol;
+    const effectInterval = interval;
+    const effectMarket = market;
+
+    // Кэш свечей: мгновенный показ без фазы загрузки (перезагрузка страницы его чистит).
+    const cached = getCachedCandles(effectMarket, effectSymbol, effectInterval);
+    const cachedCandles = cached ? cached.candles.slice() : null;
+    const cacheFresh = cached !== null && Date.now() - cached.savedAt < CANDLE_CACHE_FRESH_MS;
+    const cameFromCache = cachedCandles !== null;
+    candlesRef.current = cachedCandles ?? [];
+
+    // Тикер прошлой пары (market|symbol) невалиден — сбрасываем только при её смене,
+    // чтобы смена ТФ не мигала пустым тикером.
+    const pairKey = `${effectMarket}|${effectSymbol}`;
+    if (prevPairRef.current !== pairKey) {
+      prevPairRef.current = pairKey;
+      setTicker(null);
+    }
+
     prependCountRef.current = 0;
     loadingOlderRef.current = false;
-    setPhase('loading');
     setErrorMessage(null);
-    setLastCandle(null);
-    setTicker(null);
-    setBarsLoaded(0);
-    setLastUpdate(null);
     setConnStatus('connecting');
 
     let tickerTimer: ReturnType<typeof setInterval> | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
 
-    fetchRecentHistory(symbol, interval, HISTORY_TARGET, market, ac.signal)
-      .then((candles) => {
-        if (seq !== seqRef.current || ac.signal.aborted) return;
-        candlesRef.current = normalizeCandles(candles);
-        setBarsLoaded(candlesRef.current.length);
-        setLastCandle(candlesRef.current.length > 0 ? candlesRef.current[candlesRef.current.length - 1] : null);
-        setLastUpdate(new Date());
-        prependCountRef.current = 0;
-        setVersion((v) => v + 1);
-        setPhase('ready');
+    /** Общий для WS-тика и REST-поллинга применения свежего бара хвоста.
+     *  Совпало время — заменить бар; больше — добавить новый; меньше — игнор. */
+    const applyFreshTail = (candle: Candle): boolean => {
+      const arr = candlesRef.current;
+      if (arr.length === 0) return false;
+      const lastIdx = arr.length - 1;
+      if (candle.time === arr[lastIdx].time) {
+        arr[lastIdx] = candle;
+      } else if (candle.time > arr[lastIdx].time) {
+        arr.push(candle);
+        setBarsLoaded(arr.length);
+      } else {
+        return false; // устаревший тик
+      }
+      setLastCandle(candle);
+      setLastUpdate(new Date());
+      emitTick(candle);
+      return true;
+    };
 
-        /** Общий для WS-тика и REST-поллинга применения свежего бара хвоста.
-         *  Совпало время — заменить бар; больше — добавить новый; меньше — игнор. */
-        const applyFreshTail = (candle: Candle): boolean => {
-          const arr = candlesRef.current;
-          if (arr.length === 0) return false;
-          const lastIdx = arr.length - 1;
-          if (candle.time === arr[lastIdx].time) {
-            arr[lastIdx] = candle;
-          } else if (candle.time > arr[lastIdx].time) {
-            arr.push(candle);
-            setBarsLoaded(arr.length);
-          } else {
-            return false; // устаревший тик
-          }
-          setLastCandle(candle);
-          setLastUpdate(new Date());
-          emitTick(candle);
-          return true;
-        };
+    // Фьючерсы: REST-fallback на случай молчащего kline-потока fstream.
+    // Обновления от WS и поллинга объединяются идемпотентно (по времени бара).
+    const startFuturesPoll = () => {
+      if (effectMarket !== 'futures' || pollTimer) return;
+      let pollInFlight = false;
+      const pollFuturesTail = () => {
+        if (pollInFlight || seq !== seqRef.current || ac.signal.aborted) return;
+        const arr = candlesRef.current;
+        if (arr.length === 0) return;
+        pollInFlight = true;
+        fetchKlines({ symbol: effectSymbol, interval: effectInterval, market: effectMarket, limit: 2, signal: ac.signal })
+          .then((tail) => {
+            if (seq !== seqRef.current || ac.signal.aborted) return;
+            for (const candle of tail) applyFreshTail(candle);
+          })
+          .catch(() => {
+            // фолбэк некритичен — следующий опрос повторит попытку
+          })
+          .finally(() => {
+            pollInFlight = false;
+          });
+      };
+      pollFuturesTail(); // сразу один опрос
+      pollTimer = setInterval(pollFuturesTail, FUTURES_FALLBACK_POLL_MS);
+    };
 
-        // Realtime: kline-стрим напрямую из браузера.
-        socketRef.current = createKlineSocket(symbol, interval, market, {
-          onKline: (candle) => {
-            if (seq !== seqRef.current) return;
-            applyFreshTail(candle);
-          },
-          onStatus: (status) => {
-            if (seq !== seqRef.current) return;
-            if (status !== 'online') disconnectedRef.current = true;
-            if (status === 'online' && disconnectedRef.current) refillTail();
-            setConnStatus(status);
-          },
+    // 24h-тикер: сразу и раз в 30 секунд.
+    const refreshTicker = () => {
+      fetchTicker24h(effectSymbol, effectMarket, ac.signal)
+        .then((t) => {
+          if (seq !== seqRef.current || ac.signal.aborted) return;
+          setTicker(t);
+        })
+        .catch(() => {
+          // тикер некритичен
         });
+    };
+    refreshTicker();
+    tickerTimer = setInterval(refreshTicker, TICKER_INTERVAL_MS);
 
-        // Фьючерсы: REST-fallback на случай молчащего kline-потока fstream.
-        // Обновления от WS и поллинга объединяются идемпотентно (по времени бара).
-        if (market === 'futures') {
-          let pollInFlight = false;
-          const pollFuturesTail = () => {
-            if (pollInFlight || seq !== seqRef.current || ac.signal.aborted) return;
-            const arr = candlesRef.current;
-            if (arr.length === 0) return;
-            pollInFlight = true;
-            fetchKlines({ symbol, interval, market, limit: 2, signal: ac.signal })
-              .then((tail) => {
-                if (seq !== seqRef.current || ac.signal.aborted) return;
-                for (const candle of tail) applyFreshTail(candle);
-              })
-              .catch(() => {
-                // фолбэк некритичен — следующий опрос повторит попытку
-              })
-              .finally(() => {
-                pollInFlight = false;
-              });
-          };
-          pollFuturesTail(); // сразу один опрос после загрузки истории
-          pollTimer = setInterval(pollFuturesTail, FUTURES_FALLBACK_POLL_MS);
+    // Realtime: kline-стрим напрямую из браузера. Запускается сразу, не дожидаясь
+    // истории: при пустом массиве applyFreshTail просто вернёт false.
+    let tailRefilledOnOpen = false;
+    socketRef.current = createKlineSocket(effectSymbol, effectInterval, effectMarket, {
+      onKline: (candle) => {
+        if (seq !== seqRef.current) return;
+        applyFreshTail(candle);
+      },
+      onStatus: (status) => {
+        if (seq !== seqRef.current) return;
+        if (status !== 'online') disconnectedRef.current = true;
+        // Реконнект — дозагрузка хвоста; при старте из кэша — тоже (первый online),
+        // чтобы закрыть возможный разрыв между кэшем и текущим моментом.
+        if (status === 'online' && (disconnectedRef.current || (cameFromCache && !tailRefilledOnOpen))) {
+          tailRefilledOnOpen = true;
+          refillTail();
         }
+        setConnStatus(status);
+      },
+    });
 
-        // 24h-тикер: сразу и раз в 30 секунд.
-        const refreshTicker = () => {
-          fetchTicker24h(symbol, market, ac.signal)
-            .then((t) => {
-              if (seq !== seqRef.current || ac.signal.aborted) return;
-              setTicker(t);
-            })
-            .catch(() => {
-              // тикер некритичен
-            });
-        };
-        refreshTicker();
-        tickerTimer = setInterval(refreshTicker, TICKER_INTERVAL_MS);
-      })
-      .catch((err) => {
-        if (seq !== seqRef.current || ac.signal.aborted) return;
-        setPhase('error');
-        setErrorMessage(errorMessage(err));
-        setConnStatus('offline');
-      });
+    if (cached && cachedCandles) {
+      // Мгновенный показ из кэша: без loading, график не обнуляется.
+      setBarsLoaded(cachedCandles.length);
+      setLastCandle(cachedCandles.length > 0 ? cachedCandles[cachedCandles.length - 1] : null);
+      setLastUpdate(new Date(cached.savedAt));
+      prependCountRef.current = 0;
+      setVersion((v) => v + 1);
+      setPhase('ready');
+      startFuturesPoll();
+
+      if (!cacheFresh) {
+        // Просроченный кэш: показан сразу, историю обновляем в фоне.
+        fetchRecentHistory(effectSymbol, effectInterval, HISTORY_TARGET, effectMarket, ac.signal)
+          .then((candles) => {
+            if (seq !== seqRef.current || ac.signal.aborted) return;
+            candlesRef.current = normalizeCandles(candles);
+            if (candlesRef.current.length > 0) {
+              setCachedCandles(effectMarket, effectSymbol, effectInterval, candlesRef.current);
+            }
+            setBarsLoaded(candlesRef.current.length);
+            setLastCandle(candlesRef.current.length > 0 ? candlesRef.current[candlesRef.current.length - 1] : null);
+            setLastUpdate(new Date());
+            prependCountRef.current = 0;
+            setVersion((v) => v + 1);
+            setPhase('ready');
+          })
+          .catch((err) => {
+            // Ошибка сети при показанном кэше — не error: данные остаются, статус offline.
+            if (seq !== seqRef.current || ac.signal.aborted) return;
+            setConnStatus('offline');
+            console.warn('[TradeChart] фоновое обновление истории не удалось:', err);
+          });
+      }
+    } else {
+      // Кэша нет — прежнее поведение: loading → история → ready/error.
+      setPhase('loading');
+      setLastCandle(null);
+      setBarsLoaded(0);
+      setLastUpdate(null);
+
+      fetchRecentHistory(effectSymbol, effectInterval, HISTORY_TARGET, effectMarket, ac.signal)
+        .then((candles) => {
+          if (seq !== seqRef.current || ac.signal.aborted) return;
+          candlesRef.current = normalizeCandles(candles);
+          if (candlesRef.current.length > 0) {
+            setCachedCandles(effectMarket, effectSymbol, effectInterval, candlesRef.current);
+          }
+          setBarsLoaded(candlesRef.current.length);
+          setLastCandle(candlesRef.current.length > 0 ? candlesRef.current[candlesRef.current.length - 1] : null);
+          setLastUpdate(new Date());
+          prependCountRef.current = 0;
+          setVersion((v) => v + 1);
+          setPhase('ready');
+          startFuturesPoll();
+        })
+        .catch((err) => {
+          if (seq !== seqRef.current || ac.signal.aborted) return;
+          setPhase('error');
+          setErrorMessage(errorMessage(err));
+          setConnStatus('offline');
+        });
+    }
 
     return () => {
+      // Текущие свечи — в кэш (до отмены запросов): возврат на этот ТФ будет мгновенным.
+      if (candlesRef.current.length > 0) {
+        setCachedCandles(effectMarket, effectSymbol, effectInterval, candlesRef.current);
+      }
       ac.abort();
       if (tickerTimer) clearInterval(tickerTimer);
       if (pollTimer) clearInterval(pollTimer);

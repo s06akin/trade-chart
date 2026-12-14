@@ -22,9 +22,10 @@ import { PineEditorModal } from './components/PineEditorModal';
 import { StrategyStatsModal } from './components/StrategyStatsModal';
 import type { PineValuesMap } from './components/PineLegend';
 import type { StrategyResult } from './pine/backtest';
-import { loadInterval, loadMarket, loadSymbol, saveMarket, saveString } from './lib/storage';
-import { ALL_INTERVALS, isKnownInterval } from './lib/types';
+import { loadInterval, loadMarket, loadSymbol, loadString, saveMarket, saveString } from './lib/storage';
+import { ALL_INTERVALS, AUTO_INTERVALS, isKnownInterval, stepAutoInterval } from './lib/types';
 import type { MarketType } from './lib/types';
+import { prefetchTimeframes } from './lib/candleCache';
 
 const DEFAULT_SYMBOL = 'BTCUSDT';
 const DEFAULT_INTERVAL = '1h';
@@ -98,7 +99,7 @@ export default function App() {
   }, []);
 
   /**
-   * Атомарная смена рынка+символа (выбор монеты из «Топ-50»): changeMarket
+   * Атомарная смена рынка+символа (выбор монеты из «Топ-100»): changeMarket
    * подставил бы сохранённый символ рынка, поэтому ставим оба значения напрямую
    * и сохраняем символ уже под новым рынком.
    */
@@ -115,6 +116,39 @@ export default function App() {
     setIntervalState(next);
     saveString('interval', next);
   }, []);
+
+  const [autoTf, setAutoTf] = useState(() => loadString('autoTf', '0') === '1');
+
+  const toggleAutoTf = useCallback(() => {
+    setAutoTf((prev) => {
+      const next = !prev;
+      saveString('autoTf', next ? '1' : '0');
+      return next;
+    });
+  }, []);
+
+  /** Шаг авто-ТФ с колеса: меняем интервал и сохраняем его как обычный. */
+  const stepAutoTf = useCallback((dir: 1 | -1) => {
+    setIntervalState((prev) => {
+      const next = stepAutoInterval(prev, dir);
+      if (next === prev) return prev;
+      saveString('interval', next);
+      return next;
+    });
+  }, []);
+
+  // Авто-ТФ: заранее тянем все шесть ТФ, чтобы колесо переключало мгновенно.
+  useEffect(() => {
+    if (!autoTf) return;
+    const ac = new AbortController();
+    void prefetchTimeframes(
+      marketType,
+      symbol,
+      AUTO_INTERVALS.map((i) => i.value),
+      ac.signal,
+    );
+    return () => ac.abort();
+  }, [autoTf, marketType, symbol]);
 
   const handleDrawingCreate = useCallback(
     (kind: DrawingKind, points: DrawingPoint[], text?: string) => {
@@ -228,6 +262,8 @@ export default function App() {
         marketType={marketType}
         onMarketChange={changeMarket}
         onIntervalChange={changeInterval}
+        autoTimeframe={autoTf}
+        onToggleAutoTimeframe={toggleAutoTf}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenTopCoins={() => setTopCoinsOpen(true)}
         onOpenIndicators={() => setLibraryOpen(true)}
@@ -254,6 +290,8 @@ export default function App() {
               marketType={marketType}
               pricePrecision={pricePrecision}
               minMove={minMove}
+              autoTimeframe={autoTf}
+              onAutoTimeframeStep={stepAutoTf}
               tool={tool}
               drawings={drawings}
               indicators={indicators}
@@ -267,7 +305,6 @@ export default function App() {
               onRemovePine={pine.removeFromChart}
               onOpenPineEditor={() => setPineOpen(true)}
               onOpenPineStats={setStatsId}
-              onOpenIndicatorLibrary={() => setLibraryOpen(true)}
               onOpenIndicatorSettings={(id) => setSettingsId(id)}
               onDrawingCreate={handleDrawingCreate}
             />

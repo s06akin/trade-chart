@@ -77,6 +77,36 @@ export const MORE_INTERVALS: IntervalOption[] = [
 
 export const ALL_INTERVALS: IntervalOption[] = [...MAIN_INTERVALS, ...MORE_INTERVALS];
 
+/** Таймфреймы авто-режима (колесо мыши), от младшего к старшему. */
+export const AUTO_INTERVALS: IntervalOption[] = ['1m', '5m', '15m', '1h', '4h', '1d'].map(
+  (value) => MAIN_INTERVALS.find((i) => i.value === value)!,
+);
+
+/** Приведение ТФ, которого нет в авто-цепочке, к ближайшему из неё. */
+const AUTO_INTERVAL_BASE: Record<string, string> = {
+  '3m': '5m',
+  '30m': '15m',
+  '2h': '1h',
+  '6h': '4h',
+  '8h': '4h',
+  '12h': '1d',
+  '3d': '1d',
+  '1w': '1d',
+  '1M': '1d',
+};
+
+/**
+ * Соседний ТФ в авто-режиме. dir = 1 — крупнее (вниз колесом), -1 — мельче.
+ * На краях цепочки возвращает текущий ТФ.
+ */
+export function stepAutoInterval(interval: string, dir: 1 | -1): string {
+  const base = AUTO_INTERVAL_BASE[interval] ?? interval;
+  const idx = AUTO_INTERVALS.findIndex((i) => i.value === base);
+  if (idx === -1) return interval;
+  const next = Math.max(0, Math.min(AUTO_INTERVALS.length - 1, idx + dir));
+  return AUTO_INTERVALS[next].value;
+}
+
 export const isDailyInterval = (interval: string): boolean =>
   ['1d', '3d', '1w', '1M'].includes(interval);
 

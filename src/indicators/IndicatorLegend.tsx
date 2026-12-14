@@ -1,6 +1,6 @@
 // Легенда активных индикаторов под OHLC: значения, eye/шестерёнка/удаление.
 
-import { Eye, EyeOff, Plus, Settings2, X } from 'lucide-react';
+import { Eye, EyeOff, Settings2, X } from 'lucide-react';
 import type { IndicatorInstance } from '../indicators/types';
 import { getDefinition, seriesColor } from '../indicators/definitions';
 
@@ -11,7 +11,6 @@ export interface IndicatorValuesMap {
 interface IndicatorLegendProps {
   instances: IndicatorInstance[];
   values: IndicatorValuesMap;
-  onOpenLibrary: () => void;
   onToggleVisible: (id: string) => void;
   onOpenSettings: (id: string) => void;
   onRemove: (id: string) => void;
@@ -20,18 +19,11 @@ interface IndicatorLegendProps {
 export function IndicatorLegend({
   instances,
   values,
-  onOpenLibrary,
   onToggleVisible,
   onOpenSettings,
   onRemove,
 }: IndicatorLegendProps) {
-  if (instances.length === 0) {
-    return (
-      <button type="button" className="ind-legend-add" onClick={onOpenLibrary} title="Добавить индикатор">
-        <Plus size={12} /> Добавить индикатор
-      </button>
-    );
-  }
+  if (instances.length === 0) return null;
 
   return (
     <div className="ind-legend">

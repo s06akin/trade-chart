@@ -1,4 +1,4 @@
-// Модалка «Топ-50 по капитализации»: данные CoinGecko (кэш 10 минут, stale/fallback
+// Модалка «Топ-100 по капитализации»: данные CoinGecko (кэш 10 минут, stale/fallback
 // при ошибке сети) + доступность USDT-пар на Binance (спот/фьючерсы, бейджи SPOT/PERP).
 // Клик по строке: пара на текущем рынке → выбрать; иначе переключить рынок и выбрать.
 
@@ -24,7 +24,7 @@ interface CoinRowModel {
 
 type Phase = 'loading' | 'ready' | 'error';
 
-const SKELETON_ROWS = 8;
+const SKELETON_ROWS = 10;
 
 /** Точность цены по её величине: 61 000 → 2 знака, 0.0000061 → 8. */
 function adaptivePricePrecision(price: number): number {
@@ -82,7 +82,7 @@ export function TopCoinsModal({ marketType, onSelect, onClose }: TopCoinsModalPr
       setPhase('ready');
     } catch (err) {
       if (ac.signal.aborted) return;
-      console.warn('[topCoins] Не удалось загрузить топ-50:', err);
+      console.warn('[topCoins] Не удалось загрузить топ-100:', err);
       setPhase('error');
     } finally {
       if (!ac.signal.aborted) setRefreshing(false);
@@ -200,11 +200,11 @@ export function TopCoinsModal({ marketType, onSelect, onClose }: TopCoinsModalPr
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal modal-topcoins" role="dialog" aria-label="Топ-50 по капитализации" onKeyDown={onKeyDown}>
+      <div className="modal modal-topcoins" role="dialog" aria-label="Топ-100 по капитализации" onKeyDown={onKeyDown}>
         <div className="topcoins-head">
           <Trophy size={16} className="topcoins-head-icon" />
           <div className="topcoins-head-text">
-            <div className="topcoins-title">Топ-50 по капитализации</div>
+            <div className="topcoins-title">Топ-100 по капитализации</div>
             <div className="topcoins-subtitle">CoinGecko · данные обновляются раз в 10 минут</div>
           </div>
           <div className="topcoins-head-actions">
@@ -217,7 +217,7 @@ export function TopCoinsModal({ marketType, onSelect, onClose }: TopCoinsModalPr
               aria-label="Обновить данные"
             >
               <RefreshCw size={13} className={refreshing ? 'is-spinning' : undefined} />
-              Обновить
+              <span className="topcoins-refresh-text">Обновить</span>
             </button>
             <button type="button" className="modal-close" onClick={onClose} aria-label="Закрыть" title="Закрыть">
               <X size={15} />
@@ -269,7 +269,7 @@ export function TopCoinsModal({ marketType, onSelect, onClose }: TopCoinsModalPr
 
           {phase === 'error' && (
             <div className="modal-note modal-error">
-              Не удалось загрузить топ-50 монет.
+              Не удалось загрузить топ-100 монет.
               <button type="button" className="btn-accent modal-retry" onClick={() => void loadCoins(false)}>
                 Повторить
               </button>
@@ -334,13 +334,17 @@ export function TopCoinsModal({ marketType, onSelect, onClose }: TopCoinsModalPr
 
         <div className="modal-footer topcoins-footer">
           <span>{savedAt > 0 ? `Обновлено: ${formatClock(new Date(savedAt))}` : 'Обновлено: —'}</span>
-          <span>{source === 'fallback' ? 'Офлайн-список' : 'Источник: CoinGecko'}</span>
+          <span>
+            <span className="topcoins-footer-source">
+              {source === 'fallback' ? 'Офлайн-список' : 'Источник: CoinGecko'}
+            </span>
+          </span>
           <span className="topcoins-footer-count">
             {mapsLoading
               ? 'Проверяем пары на Binance…'
               : mapsFailed
                 ? 'Доступность пар не загружена'
-                : `${availableCount} из ${coins.length > 0 ? coins.length : 50} доступны на Binance`}
+                : `${availableCount} из ${coins.length > 0 ? coins.length : 100} доступны на Binance`}
           </span>
         </div>
       </div>

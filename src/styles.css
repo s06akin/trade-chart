@@ -281,6 +281,18 @@ button:disabled {
   position: relative;
 }
 
+.tf-auto-btn {
+  font-weight: 600;
+}
+
+.tf-auto-sep {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
 .tf-more-btn {
   display: flex;
   align-items: center;
@@ -482,24 +494,6 @@ button:disabled {
 
 .ind-legend {
   pointer-events: auto;
-}
-
-.ind-legend-add {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: var(--radius);
-  background: rgba(19, 23, 34, 0.8);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.ind-legend-add:hover {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 
 .ind-legend-list {
@@ -1682,7 +1676,7 @@ button:disabled {
   min-height: 160px;
 }
 
-/* ----------------------------------------------- Топ-50 (CoinGecko) */
+/* ----------------------------------------------- Топ-100 (CoinGecko) */
 
 .modal-topcoins {
   width: 640px;
@@ -1938,7 +1932,7 @@ button:disabled {
   background: rgba(240, 185, 11, 0.12);
 }
 
-/* Скелет загрузки списка топ-50. */
+/* Скелет загрузки списка топ-100. */
 .topcoins-skeleton {
   padding: 6px 0;
 }
@@ -2026,7 +2020,7 @@ button:disabled {
     padding: 0 7px;
   }
 
-  /* «Топ-50»: остаётся только иконка (aria-label/title сохраняются). */
+  /* «Топ-100»: остаётся только иконка (aria-label/title сохраняются). */
   .topbar-topcoins-text {
     display: none;
   }
@@ -2035,4 +2029,159 @@ button:disabled {
     display: none;
   }
 }
+
+/* ------------------------------------------------ Мобильная раскладка */
+
+/* На ≤860px (включая iPad portrait 768) топбар складывается в две строки,
+   tool rail становится горизонтальной полосой под графиком, модалки —
+   на всю ширину вьюпорта. */
+@media (max-width: 860px) {
+  .topbar {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    height: auto;
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .brand { flex: 0 0 auto; }
+  .brand-name { display: none; }
+
+  .market-switch { order: 1; }
+  .market-btn { height: 26px; padding: 0 8px; }
+
+  .symbol-button {
+    order: 2;
+    flex: 1 1 120px;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    gap: 5px;
+  }
+
+  .topbar-topcoins { order: 3; }
+  .topbar-spacer { display: none; }
+  .ws-status { display: none; }
+
+  .tf-bar {
+    order: 10;
+    flex: 1 1 150px;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .tf-bar::-webkit-scrollbar { display: none; }
+  .tf-btn { flex: 0 0 auto; height: 28px; }
+  .topbar-indicators { order: 11; }
+  .topbar-pine { order: 12; }
+  .topbar-btn-text { display: none; }
+
+  /* Tool rail — горизонтальная полоса под графиком */
+  .app-main { flex-direction: column-reverse; }
+  .tool-rail {
+    flex: 0 0 40px;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 1px;
+    padding: 4px 6px;
+    border-right: none;
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .tool-rail::-webkit-scrollbar { display: none; }
+  .tool-btn { flex: 0 0 32px; width: 32px; height: 30px; }
+  .tool-rail .tool-icon { width: 18px; height: 18px; }
+  .tool-sep { flex: 0 0 1px; width: 1px; height: 20px; margin: 0 4px; }
+  .tool-rail-spacer { flex: 1 0 6px; }
+  .tool-clear { flex: 0 0 auto; }
+  .tool-confirm { left: auto; right: 0; bottom: calc(100% + 8px); }
+
+  /* Легенда */
+  .legend-stack {
+    top: 6px;
+    left: 8px;
+    gap: 4px;
+    max-width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+  }
+  .chart-legend { font-size: 11px; gap: 2px; }
+  .legend-row { flex-wrap: wrap; gap: 6px; row-gap: 0; }
+  .legend-time { display: none; }
+  .ind-row { font-size: 11px; gap: 5px; }
+  .ind-values { flex-wrap: wrap; gap: 6px; }
+  .ind-actions { opacity: 1; }
+  .ind-legend-list { max-height: 30vh; }
+
+  /* Статус-бар */
+  .statusbar { font-size: 10.5px; padding: 0 8px; }
+  .statusbar-left, .statusbar-right { gap: 6px; }
+  .status-hint { display: none; }
+  .status-keys-btn { display: none; }
+
+  /* Модалки: ширина ограничивается вьюпортом, высота — динамической */
+  .modal-backdrop { padding: 8px; align-items: center; }
+  .modal {
+    max-width: 100%;
+    max-height: calc(100dvh - 16px);
+  }
+  .modal-topcoins { max-height: calc(100dvh - 16px); }
+  .topcoins-head { padding: 10px; gap: 8px; }
+  .topcoins-title { font-size: 13px; }
+  .topcoins-head-actions { gap: 4px; }
+  .topcoins-refresh { padding: 0 8px; }
+  .topcoins-refresh-text { display: none; }
+  .coin-row { gap: 7px; padding: 7px 10px; }
+  .coin-names { width: auto; flex: 1 1 auto; }
+  .coin-price { width: 76px; }
+  .coin-change { width: 52px; }
+  .modal-footer { flex-wrap: wrap; gap: 4px 10px; padding: 7px 10px; }
+
+  /* Pine-редактор: сайдбар сверху, редактор снизу */
+  .modal-pine {
+    width: 100%;
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+  .pine-modal-note { display: none; }
+  .pine-body { flex-direction: column; }
+  .pine-sidebar {
+    flex: 0 0 32%;
+    max-height: 32%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .pine-editor { padding: 8px; gap: 6px; }
+  .pine-code-wrap { min-height: 140px; }
+  .pine-footer { flex-wrap: wrap; }
+
+  /* Статистика стратегии */
+  .modal-stats { max-height: calc(100dvh - 16px); }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .stats-head { flex-wrap: wrap; }
+}
+
+@media (max-width: 600px) {
+  .coin-cap { display: none; }
+}
+
+@media (max-width: 480px) {
+  .coin-badges { display: none; }
+  .topcoins-subtitle { display: none; }
+  .topcoins-footer-source { display: none; }
+}
+
+@media (max-width: 430px) {
+  /* Бейдж и 24h-% убираем, но цену держим: 390px должны показывать «символ + цена». */
+  .symbol-button-badge { display: none; }
+  .symbol-button-change { display: none; }
+}
+
+@media (max-width: 380px) {
+  .symbol-button-price { display: none; }
+}
+
 

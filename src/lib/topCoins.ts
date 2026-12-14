@@ -1,7 +1,7 @@
-// Топ-50 монет по капитализации (CoinGecko) + доступность USDT-пар на Binance.
+// Топ-100 монет по капитализации (CoinGecko) + доступность USDT-пар на Binance.
 //
 // Данные: один запрос при открытии модалки, кэш в памяти + localStorage
-// (ключ tradechart.topcoins.v1, TTL 10 минут). Если сеть недоступна или CoinGecko
+// (ключ tradechart.topcoins.v2, TTL 10 минут). Если сеть недоступна или CoinGecko
 // отвечает 429 — отдаём stale-кэш (с пометкой stale), иначе статический офлайн-список.
 //
 // Доступность рынков: лениво при первом открытии тянем exchangeInfo спота и
@@ -11,7 +11,7 @@
 import { fetchExchangeInfo } from './binance';
 import type { SymbolInfo } from './types';
 
-/** Монета из топ-50 CoinGecko. Числа могут отсутствовать (null). */
+/** Монета из топ-100 CoinGecko. Числа могут отсутствовать (null). */
 export interface TopCoin {
   rank: number;
   id: string;
@@ -37,11 +37,11 @@ export interface TopCoinsResult {
 
 const COINGECKO_URL =
   'https://api.coingecko.com/api/v3/coins/markets' +
-  '?vs_currency=usd&order=market_cap_desc&per_page=50&page=1' +
+  '?vs_currency=usd&order=market_cap_desc&per_page=100&page=1' +
   '&sparkline=false&price_change_percentage=24h';
 
 export const TOP_COINS_TTL_MS = 10 * 60 * 1000;
-const TOP_COINS_CACHE_KEY = 'tradechart.topcoins.v1';
+const TOP_COINS_CACHE_KEY = 'tradechart.topcoins.v2';
 
 // ------------------------------------------------------------------ парсинг
 
@@ -124,7 +124,7 @@ interface FallbackCoin {
 }
 
 /**
- * Статический запасной топ-50 по капитализации (rank/symbol/name — CoinGecko,
+ * Статический запасной топ-100 по капитализации (rank/symbol/name — CoinGecko,
  * срез на момент релиза). Используется только если недоступны и сеть, и кэш.
  */
 const FALLBACK_TOP_COINS: FallbackCoin[] = [
@@ -152,9 +152,9 @@ const FALLBACK_TOP_COINS: FallbackCoin[] = [
   { rank: 22, id: 'bitcoin-cash', symbol: 'BCH', name: 'Bitcoin Cash' },
   { rank: 23, id: 'near', symbol: 'NEAR', name: 'NEAR Protocol' },
   { rank: 24, id: 'litecoin', symbol: 'LTC', name: 'Litecoin' },
-  { rank: 25, id: 'bitway', symbol: 'BTW', name: 'Bitway' },
-  { rank: 26, id: 'tether-gold', symbol: 'XAUT', name: 'Tether Gold' },
-  { rank: 27, id: 'ripple-usd', symbol: 'RLUSD', name: 'Ripple USD' },
+  { rank: 25, id: 'tether-gold', symbol: 'XAUT', name: 'Tether Gold' },
+  { rank: 26, id: 'ripple-usd', symbol: 'RLUSD', name: 'Ripple USD' },
+  { rank: 27, id: 'bitway', symbol: 'BTW', name: 'Bitway' },
   { rank: 28, id: 'canton-network', symbol: 'CC', name: 'Canton' },
   { rank: 29, id: 'avalanche-2', symbol: 'AVAX', name: 'Avalanche' },
   { rank: 30, id: 'global-dollar', symbol: 'USDG', name: 'Global Dollar' },
@@ -169,15 +169,65 @@ const FALLBACK_TOP_COINS: FallbackCoin[] = [
   { rank: 39, id: 'blackrock-usd-institutional-digital-liquidity-fund', symbol: 'BUIDL', name: 'BlackRock USD Institutional Digital Liquidity Fund' },
   { rank: 40, id: 'usd1-wlfi', symbol: 'USD1', name: 'USD1' },
   { rank: 41, id: 'shiba-inu', symbol: 'SHIB', name: 'Shiba Inu' },
-  { rank: 42, id: 'okb', symbol: 'OKB', name: 'OKB' },
-  { rank: 43, id: 'bittensor', symbol: 'TAO', name: 'Bittensor' },
-  { rank: 44, id: 'quant-network', symbol: 'QNT', name: 'Quant' },
+  { rank: 42, id: 'crypto-com-chain', symbol: 'CRO', name: 'Cronos' },
+  { rank: 43, id: 'okb', symbol: 'OKB', name: 'OKB' },
+  { rank: 44, id: 'bittensor', symbol: 'TAO', name: 'Bittensor' },
   { rank: 45, id: 'united-stables', symbol: 'U', name: 'United Stables' },
-  { rank: 46, id: 'crypto-com-chain', symbol: 'CRO', name: 'Cronos' },
+  { rank: 46, id: 'quant-network', symbol: 'QNT', name: 'Quant' },
   { rank: 47, id: 'pax-gold', symbol: 'PAXG', name: 'PAX Gold' },
   { rank: 48, id: 'falcon-finance', symbol: 'USDF', name: 'Falcon USD' },
   { rank: 49, id: 'pepe', symbol: 'PEPE', name: 'Pepe' },
   { rank: 50, id: 'open-usd', symbol: 'OUSD', name: 'Open USD' },
+  { rank: 51, id: 'usdd', symbol: 'USDD', name: 'USDD' },
+  { rank: 52, id: 'ethena', symbol: 'ENA', name: 'Ethena' },
+  { rank: 53, id: 'aave', symbol: 'AAVE', name: 'Aave' },
+  { rank: 54, id: 'pieverse', symbol: 'PIEVERSE', name: 'Pieverse' },
+  { rank: 55, id: 'bfusd', symbol: 'BFUSD', name: 'BFUSD' },
+  { rank: 56, id: 'memecore', symbol: 'M', name: 'MemeCore' },
+  { rank: 57, id: 'just', symbol: 'JST', name: 'JUST' },
+  { rank: 58, id: 'rain', symbol: 'RAIN', name: 'Rain' },
+  { rank: 59, id: 'htx-dao', symbol: 'HTX', name: 'HTX DAO' },
+  { rank: 60, id: 'venice-token', symbol: 'VVV', name: 'Venice Token' },
+  { rank: 61, id: 'usdgo', symbol: 'USDGO', name: 'USDGO' },
+  { rank: 62, id: 'ondo-finance', symbol: 'ONDO', name: 'Ondo' },
+  { rank: 63, id: 'sky', symbol: 'SKY', name: 'Sky' },
+  { rank: 64, id: 'aster-2', symbol: 'ASTER', name: 'Aster' },
+  { rank: 65, id: 'polkadot', symbol: 'DOT', name: 'Polkadot' },
+  { rank: 66, id: 'morpho', symbol: 'MORPHO', name: 'Morpho' },
+  { rank: 67, id: 'pump-fun', symbol: 'PUMP', name: 'Pump.fun' },
+  { rank: 68, id: 'algorand', symbol: 'ALGO', name: 'Algorand' },
+  { rank: 69, id: 'bitget-token', symbol: 'BGB', name: 'Bitget Token' },
+  { rank: 70, id: 'internet-computer', symbol: 'ICP', name: 'Internet Computer' },
+  { rank: 71, id: 'worldcoin-wld', symbol: 'WLD', name: 'Worldcoin' },
+  { rank: 72, id: 'ethereum-classic', symbol: 'ETC', name: 'Ethereum Classic' },
+  { rank: 73, id: 'superstate-short-duration-us-government-securities-fund-ustb', symbol: 'USTB', name: 'Invesco Short Duration US Government Securities Fund' },
+  { rank: 74, id: 'mantle', symbol: 'MNT', name: 'Mantle' },
+  { rank: 75, id: 'gatechain-token', symbol: 'GT', name: 'Gate' },
+  { rank: 76, id: 'arbitrum', symbol: 'ARB', name: 'Arbitrum' },
+  { rank: 77, id: 'pi-network', symbol: 'PI', name: 'Pi Network' },
+  { rank: 78, id: 'sofiusd', symbol: 'SOFID', name: 'SoFiUSD' },
+  { rank: 79, id: 'gho', symbol: 'GHO', name: 'GHO' },
+  { rank: 80, id: 'kaspa', symbol: 'KAS', name: 'Kaspa' },
+  { rank: 81, id: 'jupiter-exchange-solana', symbol: 'JUP', name: 'Jupiter' },
+  { rank: 82, id: 'polygon-ecosystem-token', symbol: 'POL', name: 'POL (ex-MATIC)' },
+  { rank: 83, id: 'pearl-2', symbol: 'PEARL', name: 'Pearl' },
+  { rank: 84, id: 'midnight-3', symbol: 'NIGHT', name: 'Midnight' },
+  { rank: 85, id: 'janus-henderson-anemoy-aaa-clo-fund', symbol: 'JAAA', name: 'Janus Henderson Anemoy AAA CLO Fund' },
+  { rank: 86, id: 'render-token', symbol: 'RENDER', name: 'Render' },
+  { rank: 87, id: 'kucoin-shares', symbol: 'KCS', name: 'KuCoin' },
+  { rank: 88, id: 'beldex', symbol: 'BDX', name: 'Beldex' },
+  { rank: 89, id: 'cosmos', symbol: 'ATOM', name: 'Cosmos Hub' },
+  { rank: 90, id: 'usual-usd', symbol: 'USD0', name: 'Usual USD' },
+  { rank: 91, id: 'pancakeswap-token', symbol: 'CAKE', name: 'PancakeSwap' },
+  { rank: 92, id: 'lighter', symbol: 'LIT', name: 'Lighter' },
+  { rank: 93, id: 'nexo', symbol: 'NEXO', name: 'NEXO' },
+  { rank: 94, id: 'euro-coin', symbol: 'EURC', name: 'EURC' },
+  { rank: 95, id: 'xdce-crowd-sale', symbol: 'XDC', name: 'XDC Network' },
+  { rank: 96, id: 'true-usd', symbol: 'TUSD', name: 'TrueUSD' },
+  { rank: 97, id: 'eutbl', symbol: 'EUTBL', name: 'Spiko EU T-Bills Money Market Fund' },
+  { rank: 98, id: 'injective-protocol', symbol: 'INJ', name: 'Injective' },
+  { rank: 99, id: 'bianrensheng', symbol: '币安人生', name: '币安人生 (BinanceLife)' },
+  { rank: 100, id: 'layerzero', symbol: 'ZRO', name: 'LayerZero' },
 ];
 
 function buildFallbackCoins(): TopCoin[] {
@@ -209,7 +259,7 @@ async function requestNetwork(): Promise<TopCoinsResult> {
   const coins = raw
     .map(toCoin)
     .filter((c): c is TopCoin => c !== null)
-    .slice(0, 50);
+    .slice(0, 100);
   if (coins.length < 10) throw new Error('CoinGecko: ответ почти пуст');
   coins.sort((a, b) => a.rank - b.rank);
   saveCachedTopCoins(coins);
@@ -217,7 +267,7 @@ async function requestNetwork(): Promise<TopCoinsResult> {
 }
 
 /**
- * Топ-50 монет. Без force — свежий кэш (TTL 10 минут) без сетевого запроса;
+ * Топ-100 монет. Без force — свежий кэш (TTL 10 минут) без сетевого запроса;
  * с force — запрос к сети с обновлением кэша. При ошибке сети — stale-кэш,
  * иначе статический офлайн-список. Бросает только при прерванном signal.
  */

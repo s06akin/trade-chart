@@ -1,7 +1,7 @@
 // Верхняя панель: логотип, переключатель рынка (Спот/Фьючерсы), кнопка символа
 // с бейджем рынка, ценой и 24h %, таймфреймы, справа — «Индикаторы»/«Pine» и статус WS.
 
-import { ChartCandlestick, Code2, Trophy, Wifi, WifiOff } from 'lucide-react';
+import { ChartCandlestick, ChartLine, Code2, Trophy, Wifi, WifiOff } from 'lucide-react';
 import type { ConnStatus, MarketType, Ticker24h } from '../lib/types';
 import { MARKET_LABELS } from '../lib/types';
 import { formatPercent, formatPrice } from '../lib/format';
@@ -17,6 +17,8 @@ interface TopBarProps {
   marketType: MarketType;
   onMarketChange: (market: MarketType) => void;
   onIntervalChange: (interval: string) => void;
+  autoTimeframe: boolean;
+  onToggleAutoTimeframe: () => void;
   onOpenSearch: () => void;
   onOpenTopCoins: () => void;
   onOpenIndicators: () => void;
@@ -45,6 +47,8 @@ export function TopBar({
   marketType,
   onMarketChange,
   onIntervalChange,
+  autoTimeframe,
+  onToggleAutoTimeframe,
   onOpenSearch,
   onOpenTopCoins,
   onOpenIndicators,
@@ -95,7 +99,7 @@ export function TopBar({
         )}
       </button>
 
-      <TimeframeBar value={interval} onChange={onIntervalChange} />
+      <TimeframeBar value={interval} onChange={onIntervalChange} auto={autoTimeframe} onToggleAuto={onToggleAutoTimeframe} />
 
       <div className="topbar-spacer" />
 
@@ -103,19 +107,21 @@ export function TopBar({
         type="button"
         className="btn-ghost topbar-topcoins"
         onClick={onOpenTopCoins}
-        aria-label="Топ-50 по капитализации"
-        title="Топ-50 монет по капитализации"
+        aria-label="Топ-100 по капитализации"
+        title="Топ-100 монет по капитализации"
       >
         <Trophy size={14} />
-        <span className="topbar-topcoins-text">Топ-50</span>
+        <span className="topbar-topcoins-text">Топ-100</span>
       </button>
       <button
         type="button"
         className="btn-ghost topbar-indicators"
         onClick={onOpenIndicators}
         title="Индикаторы"
+        aria-label="Индикаторы"
       >
-        Индикаторы
+        <ChartLine size={14} />
+        <span className="topbar-btn-text">Индикаторы</span>
       </button>
       <button
         type="button"
@@ -124,7 +130,7 @@ export function TopBar({
         aria-label="Редактор скриптов"
         title="Редактор скриптов: Pine и Python"
       >
-        <Code2 size={14} /> Скрипты
+        <Code2 size={14} /> <span className="topbar-btn-text">Скрипты</span>
       </button>
       <div
         className={`ws-status ws-${connStatus}`}

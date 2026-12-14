@@ -10,9 +10,11 @@ import { MAIN_INTERVALS, MORE_INTERVALS } from '../lib/types';
 interface TimeframeBarProps {
   value: string;
   onChange: (interval: string) => void;
+  auto: boolean;
+  onToggleAuto: () => void;
 }
 
-export function TimeframeBar({ value, onChange }: TimeframeBarProps) {
+export function TimeframeBar({ value, onChange, auto, onToggleAuto }: TimeframeBarProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const moreRef = useRef<HTMLDivElement | null>(null);
@@ -59,6 +61,16 @@ export function TimeframeBar({ value, onChange }: TimeframeBarProps) {
 
   return (
     <div className="tf-bar">
+      <button
+        type="button"
+        className={`tf-btn tf-auto-btn${auto ? ' is-active' : ''}`}
+        aria-pressed={auto}
+        onClick={onToggleAuto}
+        title="Авто: таймфрейм переключается колесом мыши (1м → 5м → 15м → 1ч → 4ч → 1д). Ctrl+колесо — масштаб графика"
+      >
+        Авто
+      </button>
+      <span className="tf-auto-sep" aria-hidden="true" />
       {MAIN_INTERVALS.map((item) => (
         <button
           key={item.value}

@@ -81,6 +81,9 @@ interface ChartViewProps {
   marketType: MarketType;
   pricePrecision: number;
   minMove: number;
+  /** Авто-ТФ: колесо мыши переключает таймфрейм вместо зума. */
+  autoTimeframe: boolean;
+  onAutoTimeframeStep: (dir: 1 | -1) => void;
   tool: DrawingTool;
   drawings: DrawingsApi;
   indicators: IndicatorsApi;
@@ -95,7 +98,6 @@ interface ChartViewProps {
   onOpenPineEditor: () => void;
   /** Открыть модалку статистики для активной стратегии (id активного экземпляра). */
   onOpenPineStats: (id: string) => void;
-  onOpenIndicatorLibrary: () => void;
   onOpenIndicatorSettings: (id: string) => void;
   onDrawingCreate: (kind: DrawingKind, points: DrawingPoint[], text?: string) => void;
 }
@@ -296,7 +298,7 @@ function applyRealtimeUpdate(
   let strat: StrategyResult | null = null;
   if (compiled.kind === 'strategy' && compiled.strategy) {
     const btCandles = candles.length > 3000 ? candles.slice(-3000) : candles;
-    const bt = runBacktest(exec.events, btCandles, compiled.strategy);
+    const bt = exec.report ?? runBacktest(exec.events, btCandles, compiled.strategy);
     strat = {
       ok: true,
       error: null,
@@ -332,6 +334,8 @@ export function ChartView({
   marketType,
   pricePrecision,
   minMove,
+  autoTimeframe,
+  onAutoTimeframeStep,
   tool,
   drawings,
   indicators,
@@ -345,7 +349,6 @@ export function ChartView({
   onRemovePine,
   onOpenPineEditor,
   onOpenPineStats,
-  onOpenIndicatorLibrary,
   onOpenIndicatorSettings,
   onDrawingCreate,
 }: ChartViewProps) {
@@ -392,6 +395,45 @@ export function ChartView({
 
   const intervalRef = useRef(interval);
   intervalRef.current = interval;
+
+  const autoTfRef = useRef(autoTimeframe);
+  autoTfRef.current = autoTimeframe;
+  const autoStepRef = useRef(onAutoTimeframeStep);
+  autoStepRef.current = onAutoTimeframeStep;
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
+
+  // Авто-ТФ: перехватываем колесо в capture-фазе, чтобы lightweight-charts
+  // не успел зумить график. Один шаг цепочки за ~100 px прокрутки и не чаще
+  // раза в 500 мс; Ctrl/Cmd+колесо оставляем браузеру (pinch/зум).
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let acc = 0;
+    let lastStep = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!autoTfRef.current) return;
+      if (e.ctrlKey || e.metaKey) return;
+      if (isDrawingTool(toolRef.current)) return;
+      const delta =
+        e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      if (!Number.isFinite(delta) || delta === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const now = performance.now();
+      if (now - lastStep < 500) {
+        acc = 0;
+        return;
+      }
+      acc += delta;
+      if (Math.abs(acc) < 100) return;
+      autoStepRef.current(acc > 0 ? 1 : -1);
+      acc = 0;
+      lastStep = now;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false, capture: true });
+    return () => el.removeEventListener('wheel', onWheel, { capture: true });
+  }, []);
 
   // Единая эмиссия значений легенды: серии + overlay (профиль объёма).
   const emitIndicatorValues = useCallback(
@@ -1010,11 +1052,11 @@ export function ChartView({
         }
       }
 
-      // Стратегия: бэктест по событиям → сделки/метрики; маркеры сделок — в общий пул.
+      // Готовый отчёт или бэктест по событиям. Маркеры сделок — в общий пул.
       // Срез баров должен совпадать с внутренним ограничением executePine (3000).
       if (isStrategy && compiled.strategy) {
         const btCandles = candles.length > 3000 ? candles.slice(-3000) : candles;
-        const bt = runBacktest(exec.events, btCandles, compiled.strategy);
+        const bt = exec.report ?? runBacktest(exec.events, btCandles, compiled.strategy);
         stratNext[script.id] = {
           ok: true,
           error: null,
@@ -1299,7 +1341,6 @@ export function ChartView({
         <IndicatorLegend
           instances={indicators.instances}
           values={indicatorValues}
-          onOpenLibrary={onOpenIndicatorLibrary}
           onToggleVisible={indicators.toggleVisible}
           onOpenSettings={onOpenIndicatorSettings}
           onRemove={indicators.remove}
